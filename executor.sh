@@ -4,6 +4,8 @@ umask 077
 
 repo=Liandersson/bitchord-backup
 tag=backup-2026-12-07
+release_url=https://github.com/$repo/releases/download/$tag
+recovery_url=https://github.com/Liandersson/bitchord-backup-recovery/releases/tag/recovery-2026-12-07
 version=1.10.1-ptbr
 asset=BitChord-1.10.1-ptbr-2026-12-07.tar.zst.gpg
 checksums=SHA256SUMS.txt
@@ -24,7 +26,7 @@ fail() {
 case "${1:-}" in
   -h|--help)
     printf '%s\n' 'Uso: ./executor.sh [--key /caminho/recovery.key]' \
-      'Baixa a cópia privada do GitHub e restaura o BitChord na sua conta.' \
+      'Baixa a cópia criptografada do GitHub e restaura o BitChord na sua conta.' \
       "Chave padrão: $key"
     exit 0
     ;;
@@ -41,12 +43,12 @@ esac
 [[ "$EUID" != 0 ]] || fail 'Execute com seu usuário, sem sudo.'
 getconf GNU_LIBC_VERSION >/dev/null 2>&1 ||
   fail 'O BitChord desta cópia precisa de glibc.'
-for command in gh gpg gpgconf zstd tar sha256sum flock pgrep ldd; do
+for command in curl gpg gpgconf zstd tar sha256sum flock pgrep ldd; do
   command -v "$command" >/dev/null ||
     fail "Falta o comando $command. Veja os pré-requisitos no README do GitHub."
 done
 [[ -f "$key" && -r "$key" && -s "$key" ]] ||
-  fail "Chave de recuperação ausente. Use --key /caminho/recovery.key ou coloque-a em $state_dir/recovery.key."
+  fail "Chave de recuperação ausente. Baixe-a em $recovery_url e use --key /caminho/recovery.key."
 for path in "$data_dir" "$config_dir" "$cache_dir"; do
   [[ "$path" == /* && "$path" != *[[:cntrl:]]* ]] ||
     fail 'Os diretórios XDG devem ser absolutos e livres de caracteres de controle.'
@@ -62,13 +64,6 @@ require_closed
 mkdir -p -- "$config_dir" "$cache_dir"
 exec {lock_fd}>>"$config_dir/.bitchord-restore.lock"
 flock -n "$lock_fd" || fail 'Outra restauração do BitChord já está em andamento.'
-
-if ! gh auth status --hostname github.com >/dev/null 2>&1; then
-  [[ -t 0 && -t 1 ]] ||
-    fail 'Entre no GitHub com gh auth login ou configure GH_TOKEN com acesso ao repositório privado.'
-  gh auth login --hostname github.com --web --git-protocol https ||
-    fail 'O login no GitHub falhou.'
-fi
 
 scratch=$(mktemp -d "$cache_dir/restore.XXXXXXXX")
 stages=()
@@ -109,15 +104,20 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
 
-printf 'Baixando a cópia privada do BitChord…\n'
-gh release download "$tag" --repo "github.com/$repo" --dir "$scratch" \
-  --pattern "$checksums" --pattern "$asset" ||
-  fail 'Não foi possível baixar a cópia. Verifique a conexão e o acesso ao repositório pelo gh.'
-[[ -f "$scratch/$checksums" && -f "$scratch/$asset" ]] || fail 'O backup na release está incompleto.'
+download() {
+  local name=$1
+  curl --disable --fail --location --silent --show-error --retry 3 --connect-timeout 15 \
+    --proto '=https' --proto-redir '=https' --output "$scratch/$name" -- "$release_url/$name" ||
+    fail "Não foi possível baixar $name. Verifique a conexão e a página da release no GitHub."
+}
+
+printf 'Baixando a cópia criptografada do BitChord…\n'
+download "$checksums"
 read -r digest filename extra < "$scratch/$checksums" ||
   fail 'O arquivo SHA256SUMS está incompleto.'
 [[ "$digest" =~ ^[[:xdigit:]]{64}$ && "$filename" == "$asset" && -z "$extra" ]] ||
   fail 'O arquivo SHA256SUMS não corresponde à cópia esperada.'
+download "$asset"
 actual=$(sha256sum < "$scratch/$asset")
 [[ "${actual%% *}" == "${digest,,}" ]] ||
   fail 'O SHA-256 do download não confere. Nenhuma instalação foi substituída.'
