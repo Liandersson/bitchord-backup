@@ -1,6 +1,6 @@
 # Backup pessoal do BitChord
 
-A cópia de 7 de dezembro de 2026 está em [Releases](../../releases/tag/backup-2026-12-07).
+A cópia de 7 de dezembro de 2026 está em [Releases](https://github.com/Liandersson/bitchord-backup/releases/tag/backup-2026-12-07).
 Ela contém o BitChord Desktop 1.10.1-ptbr para Linux x86-64, seu atalho e
 o perfil local do aplicativo, com configurações, bancos, histórico disponível,
 cache e downloads offline.
