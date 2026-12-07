@@ -1,46 +1,46 @@
 # Backup pessoal do BitChord
 
-A cópia de 7 de dezembro de 2026 está em [Releases](https://github.com/Liandersson/bitchord-backup/releases/tag/backup-2026-12-07).
-Ela contém o BitChord Desktop 1.10.1-ptbr para Linux x86-64, seu atalho e
-o perfil local do aplicativo, com configurações, bancos, histórico disponível,
-cache e downloads offline.
+A [cópia de 7 de dezembro de 2026](https://github.com/Liandersson/bitchord-backup/releases/tag/backup-2026-12-07)
+inclui o BitChord Desktop 1.10.1-ptbr, o atalho e o perfil local, com
+configurações, histórico disponível, cache e downloads offline.
 
-O arquivo está criptografado com GnuPG e AES-256. A chave de recuperação
-ficou separada no PC que criou a cópia, em
-`~/.local/state/bitchord-backup/recovery.key` (ou dentro de
-`$XDG_STATE_HOME`, se configurado). Guarde uma cópia da chave em local
-seguro e independente desse PC.
+## Instalar e restaurar
 
-## Conferir e extrair
+Em um Linux x86‑64 com glibc, instale o [GitHub CLI](https://github.com/cli/cli/blob/trunk/docs/install_linux.md),
+GnuPG e zstd. O executor também usa Bash, GNU tar, coreutils, procps e
+util-linux, normalmente já presentes em distribuições como Arch, Debian,
+Ubuntu, Fedora e openSUSE. O player precisa das bibliotecas gráficas e de
+áudio do Electron, como GTK 3, NSS e ALSA. O executor informa se detectar
+uma biblioteca ausente.
 
-Baixe os arquivos da release. Em um terminal Linux com GnuPG, zstd e GNU tar,
-abra a pasta dos arquivos e execute os comandos abaixo. Ajuste `recovery`
-se a chave estiver em outro lugar.
+Feche o BitChord, inclusive na bandeja, antes de restaurar. Entre com uma conta
+do GitHub que tenha acesso ao repositório privado. Se já estiver conectado no
+`gh`, pule o primeiro comando.
 
 ```bash
-set -o pipefail
-recovery="${XDG_STATE_HOME:-$HOME/.local/state}/bitchord-backup/recovery.key"
-archive="BitChord-1.10.1-ptbr-2026-12-07.tar.zst.gpg"
-sha256sum -c SHA256SUMS.txt &&
-  restore="$(mktemp -d "${TMPDIR:-/tmp}/bitchord-restaurado.XXXXXX")" &&
-  gpg --batch --no-symkey-cache --pinentry-mode loopback \
-    --passphrase-file "$recovery" --decrypt "$archive" \
-    | zstd -dc | tar -x --no-same-owner -f - -C "$restore"
-printf 'Pasta temporária: %s\n' "${restore:-}"
+gh auth login
+gh repo clone Liandersson/bitchord-backup
+cd bitchord-backup
+./executor.sh --key /caminho/para/recovery.key
 ```
 
-## Colocar a cópia em uso
+Se a chave estiver em `~/.local/state/bitchord-backup/recovery.key`
+(ou dentro de `$XDG_STATE_HOME`), basta rodar `./executor.sh`.
+Mantenha uma cópia da chave fora deste computador. Ela é necessária para
+abrir o backup e está separada do GitHub.
 
-1. Feche o BitChord e guarde uma cópia do perfil existente, caso haja um.
-2. Mova a pasta extraída `@bitchord` para `$XDG_CONFIG_HOME` (por padrão, `~/.config`).
-3. Mova `bitchord-linux/1.10.1-ptbr` para a pasta correspondente em
-   `$XDG_DATA_HOME` (por padrão, `~/.local/share`).
-4. Se precisar recriar a entrada do menu, copie
-   `applications/in.bitchord.desktop.desktop` para
-   `$XDG_DATA_HOME/applications`. Ajuste `Exec` e `Icon` no atalho
-   se o usuário ou o diretório de instalação for diferente.
+O executor baixa a release, confere o SHA-256, descriptografa a cópia
+e instala o programa e o perfil na sua conta. Reserve cerca de 4 GB de
+espaço livre se todos os diretórios estiverem no mesmo disco. Depois,
+abra **BitChord** no menu de aplicativos.
 
-O chaveiro do sistema é independente do perfil. Em outro sistema, contas
-podem pedir login de novo. Para faixas de uma biblioteca local externa,
-reconecte a pasta original no BitChord. O backup inclui as faixas baixadas
-dentro do aplicativo.
+Se já houver um perfil, uma instalação no mesmo caminho ou um atalho,
+o executor preserva os anteriores como cópias ao lado dos originais.
+Cada caminho preservado aparece no final da execução.
+
+O backup inclui as faixas baixadas dentro do aplicativo. Para faixas de
+uma biblioteca local externa, reconecte a pasta original no BitChord.
+Em outro sistema, algumas contas podem pedir login novamente, porque
+o chaveiro do sistema fica fora do perfil. O executável desta cópia
+requer x86‑64 e glibc. Edições ARM e Alpine com musl precisam de outro
+executável.
